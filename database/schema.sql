@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS tracking_events (
     -- Estado del paquete en el momento del evento
     status TEXT NOT NULL,
 
-    -- Ubicación y descripción almacenadas de forma cifrada
+    -- Ubicación y descripción almacenadas de forma BLOB binaria cifrada
     location_enc BLOB,
     description_enc BLOB,
 
