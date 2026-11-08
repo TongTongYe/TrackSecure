@@ -1,0 +1,17 @@
+# Entorno virtual de Python
+venv/
+.venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Base de datos local
+*.db
+
+# Archivos de configuración privados
+.env
+
+# Configuración personal de VS Code / IDE
+.idea/
+.vscode/
