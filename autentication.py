@@ -154,8 +154,10 @@ def main():
         pasw = getpass.getpass("Contraseña: ")
 
         if opcion == 1:
+            user =user.strip().casefold()
             registrar_usuario(user, pasw)
         else:
+            user = user.strip().casefold()
             autenticar_usuario(user, pasw)
 
 
