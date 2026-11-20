@@ -11,6 +11,7 @@ SALT_SIZE = 16 #16 byte
 KEY_SIZE = 32 #32 byte
 
 # Validación
+#quita espacios y pasa a minuscula si está mayuscula
 def normalizar_usuario(username):
     return username.strip().casefold()
 
@@ -70,8 +71,8 @@ def registrar_usuario(username, password, role="recipient"):
     #Almacenar los datos del usuario a la base de dato
     try:
         db.execute("""
-            INSERT INTO usuarios
-            (username, password_hash, role)
+            INSERT INTO users
+            (username,salt, password_hash, role)
             VALUES (?, ?, ?)
         """, (username, hash_almacenado, role))
 
