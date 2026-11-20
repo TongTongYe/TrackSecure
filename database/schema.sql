@@ -1,9 +1,9 @@
-======================================================================
+--======================================================================
 --Tabla:users
 --Almacena la información de los usuarios del sistema, incluyendo:
 --el nombre de usuario, la contraseña protegida con un hash y el rol de cada usuario
 --crea la tabla si no hay users
-======================================================================
+--======================================================================
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     --identificador único del usuario, por ser clave primaria
@@ -21,11 +21,11 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-======================================================================
+--======================================================================
 --Tabla:packages
 --Almacena la información principal de los paquetes registrados en el sistema
 --Algunos datos personales se almacenan cifrados
-======================================================================
+--======================================================================
 CREATE TABLE IF NOT EXISTS packages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     --identificador único del paquete
@@ -65,11 +65,11 @@ CREATE TABLE IF NOT EXISTS packages (
         REFERENCES users(id)
 );
 
-======================================================================
+--======================================================================
 --Tabla:tracking_events
 --Guarda el historial de cambios y eventos relacionados con cada paquete
 --la información sensible también puede estar cifrada
-======================================================================
+--======================================================================
 CREATE TABLE IF NOT EXISTS tracking_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Identificador único del evento
@@ -103,11 +103,11 @@ CREATE TABLE IF NOT EXISTS tracking_events (
         REFERENCES users(id)
 );
 
-======================================================================
+--======================================================================
 -- Índices
 -- Se utilizan para mejorar la velocidad de las búsquedas
 -- realizadas con frecuencia.
-======================================================================
+--======================================================================
 
 -- Índice para buscar paquetes por su número de seguimiento
 CREATE INDEX IF NOT EXISTS idx_packages_tracking
