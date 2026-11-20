@@ -9,7 +9,10 @@ CREATE TABLE IF NOT EXISTS users (
     --identificador único del usuario, por ser clave primaria
     username TEXT NOT NULL UNIQUE,
     --nombre del usuario, que no puede repetirse ni estar vacío
-    
+
+    --salt de hash de contraseña, para posterior verificación
+    salt TEXT NOT NULL,
+
     --hash de la contraseña ya que no se almacena la contraseña original
     password_hash TEXT NOT NULL,
 
