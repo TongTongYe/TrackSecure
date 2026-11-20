@@ -1,7 +1,56 @@
+
 <!DOCTYPE html>
 <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <title></title>
 
-    </head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>TrackSecure - Seguimiento seguro</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <h1>TrackSecure</h1>
+        <p>Sistema de seguimiento seguro de paquetes</p>
+    </header>
+
+    <main>
+
+        <h2>Panel de control</h2>
+
+        <section class="dashboard">
+
+            <div class="card">
+                <h3>Usuarios</h3>
+                <p>{{ users }}</p>
+            </div>
+
+            <div class="card">
+                <h3>Paquetes</h3>
+                <p>{{ packages }}</p>
+            </div>
+
+            <div class="card">
+                <h3>Eventos de seguimiento</h3>
+                <p>{{ events }}</p>
+            </div>
+
+        </section>
+
+        <section class="security">
+            <h2>Estado del sistema</h2>
+            <p>Servidor Flask: Activo</p>
+            <p>Base de datos SQLite: Conectada</p>
+            <p>Arquitectura criptográfica: Pendiente de implementar</p>
+        </section>
+
+    </main>
+
+</body>
+</html>
