@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 # Reutiliza la configuración, la base de datos y el hash de autentication.py
-import autentication as auth
+import authentication as auth
 
 
 def normalizar_usuario(username):
