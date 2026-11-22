@@ -28,7 +28,8 @@ def cargar_clave():
 
         clave_nueva = AESGCM.generate_key(bit_length=256)   # si no, generamos una clave AES de 256 bits
         try:
-            with KEY_FILE.open("xb") as archivo:            # abre el archivo en modo exclusivo (x:solo un archivo clave) y binario (b)
+            with KEY_FILE.open("xb") as archivo:            # abre el archivo en modo exclusivo para escritura cuando el file no existe que no borra ni reemplaza, si el archivo 
+                                                            #ya existe => ERROR, (x:solo un archivo clave) y binario (b)
                 archivo.write(clave_nueva)                  # guardamos la clave en el archivo KEY_FILE
 
         except FileExistsError:                 #Si el archivo ya existe => pass
