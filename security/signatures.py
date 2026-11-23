@@ -36,11 +36,12 @@ def cargar_claves():
                                                                                 #una incompatibilidad entre las claves.
 
         clave_privada = rsa.generate_private_key(                               # Se genera una nueva clave privada de RSA con public_exponent=65537 y key_size=3072
-            public_exponent=RSA_PUBLIC_EXPONENT,
+            public_exponent=RSA_PUBLIC_EXPONENT,                                # Kpv necesita (d, n) => d se genera por e y n
             key_size=RSA_KEY_SIZE
         )
 
         clave_publica = clave_privada.public_key()                              # A partir de la clave privada obtenemos su clave pública correspondiente
+                                                                                # Kpub = (e, n)
 
         private_pem = clave_privada.private_bytes(                              # Convierte la clave privada en bytes para poder guardarla en un archivo: binario a texto ASCII
             encoding=serialization.Encoding.PEM,                                # utiliza el formato PEM, que representa la clave en un formato de texto codificado

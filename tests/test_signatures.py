@@ -7,7 +7,7 @@ from security.signatures import (
 
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-
+# RSA puede firmar y verificar un mensaje correctamente?
 def test_firmar_y_verificar():
     mensaje = "El paquete está en tránsito."
 
@@ -16,6 +16,7 @@ def test_firmar_y_verificar():
     assert verificar_firma(mensaje, firma)
 
 
+# Si modificamos el mensaje, la firma deja de ser válida?
 def test_detectar_modificacion_mensaje():
     mensaje = "El paquete está en tránsito."
 
@@ -26,6 +27,7 @@ def test_detectar_modificacion_mensaje():
     assert not verificar_firma(mensaje_modificado, firma)
 
 
+# Si modificamos la firma, la verificación falla?
 def test_detectar_modificacion_firma():
     mensaje = "El paquete llegará mañana."
 
@@ -37,6 +39,7 @@ def test_detectar_modificacion_firma():
     assert not verificar_firma(mensaje, bytes(firma_alterada))
 
 
+# Una clave pública diferente no puede verificar la firma original?
 def test_clave_publica_incorrecta():
     mensaje = "Información del seguimiento."
 

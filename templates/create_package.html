@@ -1,0 +1,81 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registrar paquete - TrackSecure</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <h1>Registrar un nuevo paquete</h1>
+
+    <p>Introduce los datos del destinatario.</p>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensaje in mensajes %}
+            <p class="{{ categoria }}">{{ mensaje }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('crear_paquete') }}">
+
+        <label for="recipient_username">
+            Usuario del destinatario:
+        </label>
+        <input
+            type="text"
+            id="recipient_username"
+            name="recipient_username"
+            required
+        >
+
+        <br><br>
+
+        <label for="recipient_name">
+            Nombre del destinatario:
+        </label>
+        <input
+            type="text"
+            id="recipient_name"
+            name="recipient_name"
+            required
+        >
+
+        <br><br>
+
+        <label for="recipient_address">
+            Dirección de entrega:
+        </label>
+        <textarea
+            id="recipient_address"
+            name="recipient_address"
+            required
+        ></textarea>
+
+        <br><br>
+
+        <label for="recipient_phone">
+            Teléfono (opcional):
+        </label>
+        <input
+            type="text"
+            id="recipient_phone"
+            name="recipient_phone"
+        >
+
+        <br><br>
+
+        <button type="submit">
+            Registrar paquete
+        </button>
+
+    </form>
+
+    <br>
+
+    <a href="{{ url_for('dashboard') }}">Volver al panel</a>
+
+</body>
+</html>

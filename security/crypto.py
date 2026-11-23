@@ -58,7 +58,7 @@ def cifrar_texto(texto, contexto):
     if not isinstance(contexto, str) or not contexto:   #comprobamos el contexto es una cadena y no esté vacío
         raise ValueError("Debe indicarse un contexto válido.")
 
-    # generamos Nonce aleatorio de 12 bits con secrets
+    # generamos Nonce aleatorio de 12 bytes (96 bits) con secrets
     # utilizar un nonce diferente en cada operación permite cifrar el mismo mensaje varias veces sin producir el mismo resultado
     nonce = secrets.token_bytes(12)             #nonce (Number used once)
 
@@ -67,7 +67,7 @@ def cifrar_texto(texto, contexto):
 
     # Ciframos el texto y genera etiqueta de autenticación
     texto_cifrado = cifrador.encrypt(
-        nonce,                              # recibe: valor aleatorio nonce de 12bits
+        nonce,                              # recibe: valor aleatorio nonce de 12 bytes
         texto.encode("utf-8"),                      # texto original en bytes
         aad                                         # aad
     )
