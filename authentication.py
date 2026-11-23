@@ -72,7 +72,7 @@ def registrar_usuario(username, password, role="recipient"):
     try:
         db.execute("""
             INSERT INTO users
-            (username,salt, password_hash, role)
+            (username, password_hash, role)
             VALUES (?, ?, ?)
         """, (username, hash_almacenado, role))
 
@@ -96,7 +96,7 @@ def autenticar_usuario(username, password):
 
     #envia la consulta a base de datos para buscar salt, hash, iterations
     cursor = db.execute(""" 
-        SELECT salt, password_hash, role
+        SELECT id, username, password_hash, role
         FROM users
         WHERE username = ?
     """, (username,))

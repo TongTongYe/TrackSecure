@@ -11,11 +11,49 @@
 
     <h1>Bienvenido a TrackSecure</h1>
 
+    <!-- Mostrar mensajes de Flask -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ category }}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
     <p>Hola, {{ username }}.</p>
 
     <p>Tu rol es: <strong>{{ role }}</strong></p>
 
     <p>Has iniciado sesión correctamente.</p>
+
+    <hr>
+
+    {% if role == "admin" or role == "employee" %}
+
+        <h2>Gestión de paquetes</h2>
+
+        <p>Desde aquí puedes gestionar los paquetes del sistema.</p>
+
+        <a href="{{ url_for('crear_paquete') }}">
+            Registrar un nuevo paquete <br>
+        </a>
+
+        <a href="{{ url_for('consultar_paquetes') }}">
+            Consultar todos los paquetes<br>
+        </a>
+
+    {% elif role == "recipient" %}
+
+        <h2>Seguimiento de paquetes</h2>
+        <p>Consulta los paquetes asociados a tu cuenta.</p>
+
+        <a href="{{ url_for('consultar_paquetes') }}">
+            Consultar mis paquetes<br>
+        </a>
+
+    {% endif %}
+
+    <hr>
 
     <a href="{{ url_for('logout') }}">Cerrar sesión</a>
 

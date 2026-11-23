@@ -1,17 +1,35 @@
+
 # Entorno virtual de Python
 venv/
 .venv/
 
 # Archivos temporales de Python
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+#.pytest_cache/	    Excluye archivos temporales de los tests.
+#*.py[cod]	        Excluye archivos compilados de Python.
+#.env.*	            Evita compartir configuraciones privadas adicionales.
 
 # Base de datos local
 *.db
+instance/*.db
 
-# Archivos de configuración privados
+# Claves criptográficas privadas
+instance/keys/                                          
+*.key
+rsa_private.pem
+#instance/keys/         Evita subir todas las claves criptográficas.
+#*.key                  Excluye archivos de claves secretas.
+#rsa_private.pem        Protege explícitamente la clave privada RSA.
+
+# Variables de entorno y configuración privada
 .env
+.env.*
 
-# Configuración personal de VS Code / IDE
+# Configuración personal de IDE
 .idea/
 .vscode/
+
+# Copias de seguridad privadas
+backups/

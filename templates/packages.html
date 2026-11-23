@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Consultar paquetes - TrackSecure</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <h1>Consulta de paquetes</h1>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensaje in mensajes %}
+            <p class="{{ categoria }}">{{ mensaje }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    {% if paquetes %}
+
+        {% for paquete in paquetes %}
+
+            <hr>
+
+            <h2>{{ paquete.tracking_number }}</h2>
+
+            <p>
+                <strong>Destinatario:</strong>
+                {{ paquete.recipient_name }}
+            </p>
+
+            <p>
+                <strong>Dirección:</strong>
+                {{ paquete.recipient_address }}
+            </p>
+
+            {% if paquete.recipient_phone %}
+                <p>
+                    <strong>Teléfono:</strong>
+                    {{ paquete.recipient_phone }}
+                </p>
+            {% endif %}
+
+            <p>
+                <strong>Estado:</strong>
+                {{ paquete.status }}
+            </p>
+
+            <p>
+                <strong>Fecha de registro:</strong>
+                {{ paquete.created_at }}
+            </p>
+
+            {% if role in ("admin", "employee") %}
+                <a href="{{ url_for(
+                    'actualizar_seguimiento',
+                    package_id=paquete.id
+                ) }}">
+                    Actualizar seguimiento<br>
+                </a>
+
+                <a href="{{ url_for('historial_paquete', package_id=paquete.id) }}">
+                    Consultar historial
+                </a>
+            {% endif %}
+
+        {% endfor %}
+
+    {% else %}
+
+        <p>No tienes paquetes asociados a tu cuenta.</p>
+
+    {% endif %}
+
+
+    <hr>
+
+    <a href="{{ url_for('dashboard') }}">Volver al panel</a>
+
+</body>
+</html>
