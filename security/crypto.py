@@ -50,6 +50,7 @@ cifrador = AESGCM(CLAVE_AES)            #creammos un objeto de cifrado AES-GCM u
 
 # CIFRADO AES-256-GCM
 
+#ejemplo: contexto:usuario, texto:susana
 def cifrar_texto(texto, contexto):
 
     if not isinstance(texto, str):              #comprobamos el tipo de dato, que el texto tiene que ser una cadena de chars
@@ -70,7 +71,7 @@ def cifrar_texto(texto, contexto):
         nonce,                              # recibe: valor aleatorio nonce de 12 bytes
         texto.encode("utf-8"),                      # texto original en bytes
         aad                                         # aad
-    )
+    ) #la etiqueta de autentificación 16bytes
 
     # Guardamos nonce + texto cifrado + etiqueta
     return nonce + texto_cifrado

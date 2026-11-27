@@ -5,6 +5,7 @@ from datetime import datetime
 import json
 import os
 
+
 from dotenv import load_dotenv
 
 from flask import (
@@ -58,10 +59,10 @@ def create_app(test_config=None):
             "No se ha configurado TRACKSECURE_SECRET_KEY."
         )
 
-    app.teardown_appcontext(close_db)
+    app.teardown_appcontext(close_db) #cerrar la conexion al terminar cada petición
 
     with app.app_context():
-        init_db()
+        init_db() #crea una conexion
 
     # -------------------------------------------------
     # Evitar que el navegador guarde páginas privadas en caché
@@ -78,17 +79,17 @@ def create_app(test_config=None):
     # -------------------------------------------------
 
     @app.route("/")
-    def index():
+    def index(): #página de entrada principal
 
-        if "user_id" in session:
+        if "user_id" in session: #si la cookie es válida, contiene user_id va a dashboard
             return redirect(url_for("dashboard"))
-
+        #si no, envia a la pantalla de inicio
         return redirect(url_for("login"))
 
     # -------------------------------------------------
     # Registro de usuarios
     # -------------------------------------------------
-
+    #registro de nuevos usuarios
     @app.route("/register", methods=["GET", "POST"])
     def register():
 
