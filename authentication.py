@@ -124,7 +124,7 @@ def autenticar_usuario(username, password):
         if (
             iteraciones < 600_000
             or len(salt) != SALT_SIZE
-            or len(hash_guardado) != KEY_SIZE
+            or len(hash_guardado) != HASH_SIZE
         ):
             return None
 
