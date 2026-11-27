@@ -88,8 +88,10 @@ def create_app(test_config=None):
     # -------------------------------------------------
     # Registro de usuarios
     # -------------------------------------------------
-
+    #GET: al entrar la pag ve el formulario
+    #POST: pulsa el botón "Registrarse" y envía sus datos
     @app.route("/register", methods=["GET", "POST"])
+
     def register():
 
         # Si ya hay sesión iniciada, ir al panel.
@@ -97,7 +99,7 @@ def create_app(test_config=None):
             return redirect(url_for("dashboard"))
 
         if request.method == "POST":
-
+            #Al enviar formulario, extrae los campos y username y password
             username = request.form.get("username", "")
             password = request.form.get("password", "")
 
