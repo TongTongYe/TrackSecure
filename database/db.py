@@ -53,4 +53,4 @@ def init_db():
 
         db.executescript(file.read())           #lee todo el archivo con file.read() y ejecuta todo el archivo script con db.executescript()
 
-    db.commit()             #para guardar los cambios hechos en la base de datos tracksecure.db
+    db.commit()                                 #para guardar los cambios hechos en la base de datos tracksecure.db
