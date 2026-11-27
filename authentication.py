@@ -8,7 +8,7 @@ from database.db import get_db
 #estable n_iteraciones, el tamaño de salt y el tamaño de la clave son en byte
 ITERATIONS = 600000
 SALT_SIZE = 16 #16 byte
-KEY_SIZE = 32 #32 byte
+HASH_SIZE = 32 #32 byte
 
 # Validación
 #quita espacios y pasa a minuscula si está mayuscula
@@ -37,7 +37,7 @@ def generar_hash(password, salt, iterations=ITERATIONS):
         password.encode('utf-8'),
         salt,
         iterations,
-        dklen=KEY_SIZE
+        dklen=HASH_SIZE
     )
 
 

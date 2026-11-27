@@ -50,7 +50,7 @@ cifrador = AESGCM(CLAVE_AES)            #creammos un objeto de cifrado AES-GCM u
 
 # CIFRADO AES-256-GCM
 
-#ejemplo: contexto:usuario, texto:susana
+#ejemplo: contexto: inf adicional, texto:susana
 def cifrar_texto(texto, contexto):
 
     if not isinstance(texto, str):              #comprobamos el tipo de dato, que el texto tiene que ser una cadena de chars
