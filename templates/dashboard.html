@@ -1,61 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Panel{% endblock %}
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Panel - TrackSecure</title>
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% block content %}
+{% set roles = {'admin': 'Administrador', 'employee': 'Empleado', 'recipient': 'Destinatario'} %}
 
-    <h1>Bienvenido a TrackSecure</h1>
+<h1>Hola, {{ username }}</h1>
+<p class="muted">Rol: <span class="badge badge-role">{{ roles.get(role, role) }}</span></p>
 
-    <!-- Mostrar mensajes de Flask -->
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category, message in messages %}
-                <p class="{{ category }}">{{ message }}</p>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
+{% if stats %}
+<h2>Resumen del sistema</h2>
+<div class="grid grid-3">
+    <div class="stat"><span class="stat-value">{{ stats.users }}</span><span class="stat-label">Usuarios</span></div>
+    <div class="stat"><span class="stat-value">{{ stats.packages }}</span><span class="stat-label">Paquetes</span></div>
+    <div class="stat"><span class="stat-value">{{ stats.events }}</span><span class="stat-label">Eventos de seguimiento</span></div>
+</div>
+{% endif %}
 
-    <p>Hola, {{ username }}.</p>
-
-    <p>Tu rol es: <strong>{{ role }}</strong></p>
-
-    <p>Has iniciado sesión correctamente.</p>
-
-    <hr>
-
-    {% if role == "admin" or role == "employee" %}
-
-        <h2>Gestión de paquetes</h2>
-
-        <p>Desde aquí puedes gestionar los paquetes del sistema.</p>
-
-        <a href="{{ url_for('crear_paquete') }}">
-            Registrar un nuevo paquete <br>
+<h2>¿Qué quieres hacer?</h2>
+<div class="grid grid-2">
+    {% if role in ("admin", "employee") %}
+        <a class="action-card" href="{{ url_for('crear_paquete') }}">
+            <h3>📦 Registrar paquete</h3>
+            <p>Da de alta un nuevo envío con los datos cifrados del destinatario.</p>
         </a>
-
-        <a href="{{ url_for('consultar_paquetes') }}">
-            Consultar todos los paquetes<br>
+        <a class="action-card" href="{{ url_for('consultar_paquetes') }}">
+            <h3>🔎 Todos los paquetes</h3>
+            <p>Consulta, actualiza y verifica el historial de cada envío.</p>
         </a>
-
-    {% elif role == "recipient" %}
-
-        <h2>Seguimiento de paquetes</h2>
-        <p>Consulta los paquetes asociados a tu cuenta.</p>
-
-        <a href="{{ url_for('consultar_paquetes') }}">
-            Consultar mis paquetes<br>
+    {% else %}
+        <a class="action-card" href="{{ url_for('consultar_paquetes') }}">
+            <h3>📬 Mis paquetes</h3>
+            <p>Consulta el estado y el historial verificado de tus envíos.</p>
         </a>
-
     {% endif %}
-
-    <hr>
-
-    <a href="{{ url_for('logout') }}">Cerrar sesión</a>
-
-</body>
-</html>
+</div>
+{% endblock %}

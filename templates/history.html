@@ -1,122 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Historial{% endblock %}
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Historial - TrackSecure</title>
+{% block content %}
+{% set estados = {
+    'registered': 'Registrado',
+    'picked_up': 'Recogido',
+    'in_transit': 'En tránsito',
+    'out_for_delivery': 'En reparto',
+    'delivered': 'Entregado',
+    'incident': 'Incidencia'
+} %}
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
+<h1>Historial de seguimiento</h1>
+<p class="muted">Movimientos del paquete y verificación criptográfica de cada evento.</p>
 
-<body class="history-page">
+<section class="package-info">
+    <span class="package-label">NÚMERO DE SEGUIMIENTO</span>
+    <h2>{{ paquete.tracking_number }}</h2>
+</section>
 
-    <main class="history-container">
+{% if historial %}
+<section class="events-list">
+    {% for evento in historial %}
+    <article class="event-card">
 
-        <header class="history-header">
-            <h1>Historial de seguimiento</h1>
-            <p>Consulta los movimientos y la seguridad de tu paquete.</p>
-        </header>
+        <div class="event-header">
+            <h3>Evento {{ loop.index }}</h3>
+            <span class="event-date">{{ evento.created_at }}</span>
+        </div>
 
-        <section class="package-info">
-            <span class="package-label">NÚMERO DE SEGUIMIENTO</span>
-            <h2>{{ paquete.tracking_number }}</h2>
-        </section>
+        <dl class="details">
+            <dt>Estado</dt>
+            <dd>
+                <span class="badge badge-{{ evento.status }}">
+                    {{ estados.get(evento.status, evento.status) }}
+                </span>
+            </dd>
 
-        {% if historial %}
+            <dt>Ubicación</dt>
+            <dd>{{ evento.location if evento.descifrado_correcto else "No disponible" }}</dd>
 
-            <section class="events-list">
+            <dt>Descripción</dt>
+            <dd>{{ evento.description if evento.descifrado_correcto else "No disponible" }}</dd>
+        </dl>
 
-                {% for evento in historial %}
+        <div class="security-section">
+            <h4>Verificación de seguridad</h4>
 
-                    <article class="event-card">
-
-                        <div class="event-header">
-                            <h3>Evento {{ loop.index }}</h3>
-                            <span class="event-date">{{ evento.created_at }}</span>
-                        </div>
-
-                        <div class="event-details">
-
-                            <div class="detail-item">
-                                <span class="detail-label">Estado</span>
-                                <span class="detail-value">{{ evento.status }}</span>
-                            </div>
-
-                            <div class="detail-item">
-                                <span class="detail-label">Ubicación</span>
-                                <span class="detail-value">
-                                    {{ evento.location if evento.descifrado_correcto else "No disponible" }}
-                                </span>
-                            </div>
-
-                            <div class="detail-item">
-                                <span class="detail-label">Descripción</span>
-                                <span class="detail-value">
-                                    {{ evento.description if evento.descifrado_correcto else "No disponible" }}
-                                </span>
-                            </div>
-
-                        </div>
-
-                        <div class="security-section">
-
-                            <h4>Verificación de seguridad</h4>
-
-                            <div class="security-results">
-
-                                <div class="security-item">
-                                    <span>Descifrado AES-256-GCM</span>
-
-                                    {% if evento.descifrado_correcto %}
-                                        <span class="security-status valid">Correcto</span>
-                                    {% else %}
-                                        <span class="security-status invalid">Fallido</span>
-                                    {% endif %}
-                                </div>
-
-                                <div class="security-item">
-                                    <span>Integridad HMAC-SHA256</span>
-
-                                    {% if evento.hmac_valido %}
-                                        <span class="security-status valid">Válido</span>
-                                    {% else %}
-                                        <span class="security-status invalid">No válido</span>
-                                    {% endif %}
-                                </div>
-
-                                <div class="security-item">
-                                    <span>Firma digital RSA-PSS</span>
-
-                                    {% if evento.firma_valida %}
-                                        <span class="security-status valid">Válida</span>
-                                    {% else %}
-                                        <span class="security-status invalid">No válida</span>
-                                    {% endif %}
-                                </div>
-
-                            </div>
-                        </div>
-
-                    </article>
-
-                {% endfor %}
-
-            </section>
-
-        {% else %}
-
-            <div class="empty-history">
-                Este paquete todavía no tiene eventos de seguimiento.
+            <div class="security-item">
+                <span>Descifrado AES-256-GCM</span>
+                {% if evento.descifrado_correcto %}
+                    <span class="security-status valid">Correcto</span>
+                {% else %}
+                    <span class="security-status invalid">Fallido</span>
+                {% endif %}
             </div>
 
-        {% endif %}
+            <div class="security-item">
+                <span>Integridad HMAC-SHA256</span>
+                {% if evento.hmac_valido %}
+                    <span class="security-status valid">Válido</span>
+                {% else %}
+                    <span class="security-status invalid">No válido</span>
+                {% endif %}
+            </div>
 
-        <a class="back-link" href="{{ url_for('consultar_paquetes') }}">
-            ← Volver a los paquetes
-        </a>
+            <div class="security-item">
+                <span>Firma digital RSA-PSS</span>
+                {% if evento.firma_valida %}
+                    <span class="security-status valid">Válida</span>
+                {% else %}
+                    <span class="security-status invalid">No válida</span>
+                {% endif %}
+            </div>
+        </div>
 
-    </main>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+    <div class="empty">Este paquete todavía no tiene eventos de seguimiento.</div>
+{% endif %}
 
-</body>
-</html>
+<a class="back-link" href="{{ url_for('consultar_paquetes') }}">← Volver a los paquetes</a>
+{% endblock %}

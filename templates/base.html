@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{% endblock %} - TrackSecure</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <header class="topbar">
+        <a class="brand" href="{{ url_for('index') }}">🔒 TrackSecure</a>
+
+        {% if session.get('user_id') %}
+        <nav>
+            <a href="{{ url_for('dashboard') }}">Panel</a>
+            <a href="{{ url_for('consultar_paquetes') }}">Paquetes</a>
+            {% if session.get('role') in ('admin', 'employee') %}
+                <a href="{{ url_for('crear_paquete') }}">Registrar paquete</a>
+            {% endif %}
+            <span class="user-chip">{{ session.get('username') }}</span>
+            <a href="{{ url_for('logout') }}">Cerrar sesión</a>
+        </nav>
+        {% endif %}
+    </header>
+
+    <main class="container">
+
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% for categoria, mensaje in mensajes %}
+                <div class="flash {{ categoria }}">{{ mensaje }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+
+    </main>
+
+    <footer class="footer">
+        AES-256-GCM · HMAC-SHA256 · Firma digital RSA-PSS
+    </footer>
+
+</body>
+</html>

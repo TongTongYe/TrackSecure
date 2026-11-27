@@ -1,82 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Paquetes{% endblock %}
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Consultar paquetes - TrackSecure</title>
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% block content %}
+{% set estados = {
+    'registered': 'Registrado',
+    'picked_up': 'Recogido',
+    'in_transit': 'En tránsito',
+    'out_for_delivery': 'En reparto',
+    'delivered': 'Entregado',
+    'incident': 'Incidencia'
+} %}
 
-    <h1>Consulta de paquetes</h1>
+<h1>Consulta de paquetes</h1>
+<p class="muted">Los datos se descifran y verifican al mostrarse.</p>
 
-    {% with mensajes = get_flashed_messages(with_categories=true) %}
-        {% for categoria, mensaje in mensajes %}
-            <p class="{{ categoria }}">{{ mensaje }}</p>
-        {% endfor %}
-    {% endwith %}
+{% if paquetes %}
+<div class="package-list">
+    {% for paquete in paquetes %}
+    <article class="package-card">
 
-    {% if paquetes %}
+        <div class="package-head">
+            <span class="tracking">{{ paquete.tracking_number }}</span>
+            <span class="badge badge-{{ paquete.status }}">
+                {{ estados.get(paquete.status, paquete.status) }}
+            </span>
+        </div>
 
-        {% for paquete in paquetes %}
+        <dl class="details">
+            <dt>Destinatario</dt>
+            <dd>{{ paquete.recipient_name }}</dd>
 
-            <hr>
-
-            <h2>{{ paquete.tracking_number }}</h2>
-
-            <p>
-                <strong>Destinatario:</strong>
-                {{ paquete.recipient_name }}
-            </p>
-
-            <p>
-                <strong>Dirección:</strong>
-                {{ paquete.recipient_address }}
-            </p>
+            <dt>Dirección</dt>
+            <dd>{{ paquete.recipient_address }}</dd>
 
             {% if paquete.recipient_phone %}
-                <p>
-                    <strong>Teléfono:</strong>
-                    {{ paquete.recipient_phone }}
-                </p>
+            <dt>Teléfono</dt>
+            <dd>{{ paquete.recipient_phone }}</dd>
             {% endif %}
 
-            <p>
-                <strong>Estado:</strong>
-                {{ paquete.status }}
-            </p>
+            <dt>Registrado</dt>
+            <dd>{{ paquete.created_at }}</dd>
+        </dl>
 
-            <p>
-                <strong>Fecha de registro:</strong>
-                {{ paquete.created_at }}
-            </p>
-
+        <div class="card-actions">
+            <a class="btn" href="{{ url_for('historial_paquete', package_id=paquete.id) }}">Ver historial</a>
             {% if role in ("admin", "employee") %}
-                <a href="{{ url_for(
-                    'actualizar_seguimiento',
-                    package_id=paquete.id
-                ) }}">
-                    Actualizar seguimiento<br>
-                </a>
-
-                <a href="{{ url_for('historial_paquete', package_id=paquete.id) }}">
-                    Consultar historial
-                </a>
+            <a class="btn btn-primary" href="{{ url_for('actualizar_seguimiento', package_id=paquete.id) }}">Actualizar seguimiento</a>
             {% endif %}
+        </div>
 
-        {% endfor %}
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+    <div class="empty">No hay paquetes que mostrar.</div>
+{% endif %}
 
-    {% else %}
-
-        <p>No tienes paquetes asociados a tu cuenta.</p>
-
-    {% endif %}
-
-
-    <hr>
-
-    <a href="{{ url_for('dashboard') }}">Volver al panel</a>
-
-</body>
-</html>
+<a class="back-link" href="{{ url_for('dashboard') }}">← Volver al panel</a>
+{% endblock %}

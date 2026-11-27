@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import secrets
 import sqlite3
@@ -6,23 +5,24 @@ from datetime import datetime
 import json
 import os
 
+from dotenv import load_dotenv
+
 from flask import (
     Flask, render_template, request,
     redirect, url_for, session, flash
 )
 
+# Cargar el archivo .env ANTES de leer ninguna variable de entorno.
+load_dotenv()
+
 from database.db import get_db, close_db, init_db
 from authentication import registrar_usuario, autenticar_usuario
 
 from security.crypto import cifrar_texto, descifrar_texto
-from security.integrity import (generar_hmac, verificar_hmac
+from security.integrity import generar_hmac, verificar_hmac
+from security.signatures import (
+    firmar_mensaje, verificar_firma, SIGNATURE_KEY_ID
 )
-from security.signatures import (firmar_mensaje, verificar_firma, SIGNATURE_KEY_ID
-)
-
-from dotenv import load_dotenv
-load_dotenv()
-os.environ.get("TRACKSECURE_SECRET_KEY")
 
 BASE_DIR = Path(__file__).resolve().parent
 INSTANCE_DIR = BASE_DIR / "instance"
@@ -40,6 +40,14 @@ def create_app(test_config=None):
 
     app.config["DATABASE"] = str(INSTANCE_DIR / "tracksecure.db")
 
+    # Cookie de sesión: no accesible desde JavaScript y no se envía
+    # en peticiones cruzadas. (SESSION_COOKIE_SECURE se activaría
+    # únicamente al desplegar con HTTPS.)
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+    )
+
     # Permitir configurar valores específicos durante los tests.
     if test_config is not None:
         app.config.update(test_config)
@@ -56,32 +64,26 @@ def create_app(test_config=None):
         init_db()
 
     # -------------------------------------------------
-    # Página principal
+    # Evitar que el navegador guarde páginas privadas en caché
+    # (así el botón "atrás" no las muestra tras cerrar sesión).
+    # -------------------------------------------------
+
+    @app.after_request
+    def no_cache(response):
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    # -------------------------------------------------
+    # Página principal: redirige al login o al panel
     # -------------------------------------------------
 
     @app.route("/")
     def index():
 
-        db = get_db()
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
 
-        users = db.execute(
-            "SELECT COUNT(*) FROM users"
-        ).fetchone()[0]
-
-        packages = db.execute(
-            "SELECT COUNT(*) FROM packages"
-        ).fetchone()[0]
-
-        events = db.execute(
-            "SELECT COUNT(*) FROM tracking_events"
-        ).fetchone()[0]
-
-        return render_template(
-            "index.html",
-            users=users,
-            packages=packages,
-            events=events
-        )
+        return redirect(url_for("login"))
 
     # -------------------------------------------------
     # Registro de usuarios
@@ -89,6 +91,10 @@ def create_app(test_config=None):
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
+
+        # Si ya hay sesión iniciada, ir al panel.
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
 
         if request.method == "POST":
 
@@ -116,6 +122,10 @@ def create_app(test_config=None):
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
+
+        # Si ya hay sesión iniciada, ir al panel.
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
 
         if request.method == "POST":
 
@@ -149,12 +159,30 @@ def create_app(test_config=None):
             flash("Debes iniciar sesión para acceder.", "error")
             return redirect(url_for("login"))
 
+        # Las estadísticas globales solo las ve el personal.
+        stats = None
+
+        if session.get("role") in ("admin", "employee"):
+            db = get_db()
+
+            stats = {
+                "users": db.execute(
+                    "SELECT COUNT(*) FROM users"
+                ).fetchone()[0],
+                "packages": db.execute(
+                    "SELECT COUNT(*) FROM packages"
+                ).fetchone()[0],
+                "events": db.execute(
+                    "SELECT COUNT(*) FROM tracking_events"
+                ).fetchone()[0],
+            }
+
         return render_template(
             "dashboard.html",
             username=session["username"],
-            role=session["role"]
+            role=session["role"],
+            stats=stats
         )
-
 
     # -------------------------------------------------
     # Crear un paquete
@@ -283,8 +311,6 @@ def create_app(test_config=None):
 
         return render_template("create_package.html")
 
-
-
     # -------------------------------------------------
     # Consultar paquetes
     # -------------------------------------------------
@@ -374,8 +400,6 @@ def create_app(test_config=None):
             paquetes=paquetes_descifrados,
             role=session["role"]
         )
-
-
 
     # -------------------------------------------------
     # Actualizar el seguimiento de un paquete
@@ -562,7 +586,6 @@ def create_app(test_config=None):
             paquete=paquete
         )
 
-
     # -------------------------------------------------
     # Consultar y verificar el historial de un paquete
     # -------------------------------------------------
@@ -710,8 +733,6 @@ def create_app(test_config=None):
             historial=historial
         )
 
-
-
     # -------------------------------------------------
     # Cierre de sesión
     # -------------------------------------------------
@@ -744,8 +765,10 @@ def create_app(test_config=None):
 if __name__ == "__main__":
     app = create_app()
 
+    # El modo debug solo se activa si se pide explícitamente:
+    #   set FLASK_DEBUG=1
     app.run(
         host="127.0.0.1",
         port=5000,
-        debug=True
+        debug=os.environ.get("FLASK_DEBUG") == "1"
     )
