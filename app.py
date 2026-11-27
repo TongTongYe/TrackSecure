@@ -20,6 +20,9 @@ from security.integrity import (generar_hmac, verificar_hmac
 from security.signatures import (firmar_mensaje, verificar_firma, SIGNATURE_KEY_ID
 )
 
+from dotenv import load_dotenv
+load_dotenv()
+os.environ.get("TRACKSECURE_SECRET_KEY")
 
 BASE_DIR = Path(__file__).resolve().parent
 INSTANCE_DIR = BASE_DIR / "instance"
