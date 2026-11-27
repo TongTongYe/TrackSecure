@@ -40,11 +40,11 @@ def create_app(test_config=None):
 
     app.config["DATABASE"] = str(INSTANCE_DIR / "tracksecure.db")
 
-    # Cookie de sesión: no accesible desde JavaScript y no se envía
-    # en peticiones cruzadas. (SESSION_COOKIE_SECURE se activaría
-    # únicamente al desplegar con HTTPS.)
     app.config.update(
-        SESSION_COOKIE_HTTPONLY=True,
+        # Cookie de sesión: no accesible desde JavaScript
+        SESSION_COOKIE_HTTPONLY=True,                   #cookie solo manda a http del usuario
+        
+        # no se envía en peticiones cruzadas. (SESSION_COOKIE_SECURE solo se activa cuando se implementa HTTPS.)
         SESSION_COOKIE_SAMESITE="Lax",
     )
 
@@ -58,17 +58,18 @@ def create_app(test_config=None):
             "No se ha configurado TRACKSECURE_SECRET_KEY."
         )
 
+    # ejecuta automáticamente close_db cuando Flask termina de usar el contexto (g) de aplicación
     app.teardown_appcontext(close_db)
+
 
     with app.app_context():
         init_db()
 
-    # -------------------------------------------------
-    # Evitar que el navegador guarde páginas privadas en caché
-    # (así el botón "atrás" no las muestra tras cerrar sesión).
-    # -------------------------------------------------
+    # --------------------------------------------------------------------------------------------------------------------
+    # Evitar que el navegador guarde páginas de TrackSecure en caché (así el botón "atrás" no las muestra tras cerrar sesión).
+    # --------------------------------------------------------------------------------------------------------------------
 
-    @app.after_request
+    @app.after_request                      #función situada por debajo se ejecuta despues de procesar cada petición
     def no_cache(response):
         response.headers["Cache-Control"] = "no-store"
         return response

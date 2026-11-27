@@ -46,7 +46,7 @@ def cargar_claves():
         private_pem = clave_privada.private_bytes(                              # Convierte la clave privada en bytes para poder guardarla en un archivo: binario a texto ASCII
             encoding=serialization.Encoding.PEM,                                # utiliza el formato PEM, que representa la clave en un formato de texto codificado
 
-            format=serialization.PrivateFormat.PKCS8,                           # utiliza el formato PKCS8 para almacenar claves privadas: todos los webs 
+            format=serialization.PrivateFormat.PKCS8,                           # forma de ordenar datos en archivo, utiliza el formato PKCS8 para almacenar claves privadas: todos los webs 
                                                                                 #u otro lenguaje de programación pueda leer
 
             encryption_algorithm=serialization.NoEncryption()                   # no cifra el archivo de la clave privada, leerla sin pedir contraseña humana
@@ -74,7 +74,7 @@ def cargar_claves():
         password=None                                                               # antes hemos utilizado NoEncryption() => la clave privada no necesita contraseña para cargarse
     )
 
-    clave_publica = serialization.load_pem_public_key(                              # # Lee el archivo de la clave publica y lo convierte de nuevo en un objeto RSA que Python puede utilizar
+    clave_publica = serialization.load_pem_public_key(                              # Lee el archivo de la clave publica y lo convierte de nuevo en un objeto RSA que Python puede utilizar
         PUBLIC_KEY_FILE.read_bytes()
     )
 
@@ -109,7 +109,7 @@ CLAVE_PRIVADA, CLAVE_PUBLICA = cargar_claves()
 
 # Identificador de la clave pública
 public_der = CLAVE_PUBLICA.public_bytes(
-    encoding=serialization.Encoding.DER,                        #Convierte la clave pública a formato DER
+    encoding=serialization.Encoding.DER,                        #Convierte la clave pública a formato DER (convierte en binario)
     format=serialization.PublicFormat.SubjectPublicKeyInfo
 )
 
