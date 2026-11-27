@@ -102,7 +102,7 @@ def create_app(test_config=None):
             username = request.form.get("username", "")
             password = request.form.get("password", "")
 
-            # El registro público siempre crea destinatarios.
+            # El registro público siempre crea destinatarios
             ok, mensaje = registrar_usuario(
                 username,
                 password,
