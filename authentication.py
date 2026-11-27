@@ -134,6 +134,10 @@ def autenticar_usuario(username, password):
             iteraciones
         )
 
+    #con este hmac recorre siempre los 32bytes completos
+    #Sin hmac, se corta la comparación en cuanto detecta el primer byte distinto
+    #el ataquente podría deducir cuántos bytes iniciales acertó
+
         if hmac.compare_digest(hash_calculado, hash_guardado):
             return usuario
 

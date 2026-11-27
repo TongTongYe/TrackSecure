@@ -647,6 +647,8 @@ def create_app(test_config=None):
             return redirect(url_for("consultar_paquetes"))
 
         # Recuperar los eventos del paquete.
+        #extraigo todos los eventos del paquete_id
+
         eventos = db.execute(
             """
             SELECT
@@ -661,7 +663,7 @@ def create_app(test_config=None):
                 signature_key_id
             FROM tracking_events
             WHERE package_id = ?
-            ORDER BY created_at ASC, id ASC
+            ORDER BY created_at ASC, id ASC 
             """,
             (package_id,)
         ).fetchall()
@@ -717,12 +719,15 @@ def create_app(test_config=None):
                     )
 
                 # Comprobar que se utiliza una clave de firma conocida.
+                #Alerta
                 clave_reconocida = (
                     evento["signature_key_id"] == SIGNATURE_KEY_ID
                 )
 
                 # Verificar la firma digital RSA-PSS.
                 if clave_reconocida and evento["digital_signature"] is not None:
+                    #comrueba que ningun dato del evento fue alterado desde que se creó y que solo el servidor con
+                    #clave privada pudo emitir este registro
                     firma_valida = verificar_firma(
                         mensaje_bytes,
                         evento["digital_signature"]
