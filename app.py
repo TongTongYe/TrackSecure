@@ -90,6 +90,7 @@ def create_app(test_config=None):
     # -------------------------------------------------
     #GET: al entrar la pag ve el formulario
     #POST: pulsa el botón "Registrarse" y envía sus datos
+
     @app.route("/register", methods=["GET", "POST"])
 
     def register():
@@ -103,7 +104,7 @@ def create_app(test_config=None):
             username = request.form.get("username", "")
             password = request.form.get("password", "")
 
-            # El registro público siempre crea destinatarios
+            # bool, mensaje_correcto o falso
             ok, mensaje = registrar_usuario(
                 username,
                 password,
@@ -134,6 +135,7 @@ def create_app(test_config=None):
             username = request.form.get("username", "")
             password = request.form.get("password", "")
 
+            #si existe en usuario, lo verifica con el de base de datos
             usuario = autenticar_usuario(username, password)
 
             if usuario is not None:
@@ -143,7 +145,7 @@ def create_app(test_config=None):
                 session["user_id"] = usuario["id"]
                 session["username"] = usuario["username"]
                 session["role"] = usuario["role"]
-
+                #todo correcto entra a dashboard
                 return redirect(url_for("dashboard"))
 
             flash("Usuario o contraseña incorrectos.", "error")
@@ -156,26 +158,32 @@ def create_app(test_config=None):
 
     @app.route("/dashboard")
     def dashboard():
-
+        #si no está inicializado salta error
         if "user_id" not in session:
             flash("Debes iniciar sesión para acceder.", "error")
             return redirect(url_for("login"))
 
         # Las estadísticas globales solo las ve el personal.
         stats = None
+        """stats = {
+            "users": 15,     # Total de usuarios registrados en la tabla 'users'
+            "packages": 42,  # Total de paquetes creados en la tabla 'packages'
+            "events": 128    # Total de actualizaciones en 'tracking_events'
+        }"""
 
+        #si es admi o empleado
         if session.get("role") in ("admin", "employee"):
-            db = get_db()
+            db = get_db() #establece conexión y conecta a usuario
 
             stats = {
                 "users": db.execute(
-                    "SELECT COUNT(*) FROM users"
+                    "SELECT COUNT(*) FROM users" #num usuario total
                 ).fetchone()[0],
                 "packages": db.execute(
-                    "SELECT COUNT(*) FROM packages"
+                    "SELECT COUNT(*) FROM packages" #num paq total
                 ).fetchone()[0],
                 "events": db.execute(
-                    "SELECT COUNT(*) FROM tracking_events"
+                    "SELECT COUNT(*) FROM tracking_events" #num seguimiento
                 ).fetchone()[0],
             }
 
@@ -184,7 +192,7 @@ def create_app(test_config=None):
             username=session["username"],
             role=session["role"],
             stats=stats
-        )
+        )  #la pag que sale en dashboard será nombre del usuario su role, y stats
 
     # -------------------------------------------------
     # Crear un paquete
@@ -203,25 +211,27 @@ def create_app(test_config=None):
             flash("No tienes permiso para registrar paquetes.", "error")
             return redirect(url_for("dashboard"))
 
+        #rellenar inf del paquete
         if request.method == "POST":
-
+            #obtiene el nombre de cuenta del destinatario
             recipient_username = request.form.get(
                 "recipient_username", ""
             ).strip().casefold()
-
+            #obtiene el nombre real de destinatario
             recipient_name = request.form.get(
                 "recipient_name", ""
             ).strip()
-
+            #direccion del destinatario
             recipient_address = request.form.get(
                 "recipient_address", ""
             ).strip()
 
+            #num tel destinatario
             recipient_phone = request.form.get(
                 "recipient_phone", ""
             ).strip()
 
-            # Validar los campos obligatorios.
+            # Requerir los campos obligatorios.
             if not recipient_username or not recipient_name or not recipient_address:
                 flash(
                     "Todos los campos obligatorios deben completarse.",
@@ -229,7 +239,7 @@ def create_app(test_config=None):
                 )
                 return render_template("create_package.html")
 
-            db = get_db()
+            db = get_db() #conecta a base de datos
 
             # Comprobar que existe una cuenta de destinatario.
             destinatario = db.execute(
@@ -251,19 +261,22 @@ def create_app(test_config=None):
             # Generar un número de seguimiento único.
             tracking_number = "TS-" + secrets.token_hex(8).upper()
 
-            # Cifrar los datos personales mediante AES-256-GCM.
+            # Cifrar los datos personales del destinatario mediante AES-256-GCM.
+
+            #cifra con recipiente_name y "num_segui+:+recipiente_name"
             recipient_name_enc = cifrar_texto(
                 recipient_name,
                 f"package:{tracking_number}:recipient_name"
             )
 
+            #cifra direccion
             recipient_address_enc = cifrar_texto(
                 recipient_address,
                 f"package:{tracking_number}:recipient_address"
             )
 
             recipient_phone_enc = None
-
+            #si existe telef
             if recipient_phone:
                 recipient_phone_enc = cifrar_texto(
                     recipient_phone,
@@ -293,7 +306,7 @@ def create_app(test_config=None):
                     )
                 )
 
-                db.commit()
+                db.commit() #subir
 
                 flash(
                     f"Paquete registrado correctamente. "
@@ -301,7 +314,7 @@ def create_app(test_config=None):
                     "success"
                 )
 
-                return redirect(url_for("dashboard"))
+                return redirect(url_for("dashboard")) #vuelve a la pagina principal de usuario
 
             except sqlite3.IntegrityError:
                 db.rollback()
@@ -309,9 +322,9 @@ def create_app(test_config=None):
                     "No se ha podido registrar el paquete. "
                     "Comprueba los datos e inténtalo de nuevo.",
                     "error"
-                )
+                )  #si ha producido algún error
 
-        return render_template("create_package.html")
+        return render_template("create_package.html") #vuelve a la pag de crear paquete
 
     # -------------------------------------------------
     # Consultar paquetes
@@ -325,7 +338,7 @@ def create_app(test_config=None):
             flash("Debes iniciar sesión para consultar paquetes.", "error")
             return redirect(url_for("login"))
 
-        db = get_db()
+        db = get_db() #conecta a base de datos
 
         # Los empleados y administradores pueden consultar todos los paquetes.
         if session.get("role") in ("admin", "employee"):
@@ -336,7 +349,7 @@ def create_app(test_config=None):
                 FROM packages
                 ORDER BY created_at DESC
                 """
-            ).fetchall()
+            ).fetchall() #consulta  todos los paquetes ordenado por tiempo de creación descedente
 
         # Los destinatarios solo pueden consultar sus propios paquetes.
         elif session.get("role") == "recipient":
@@ -357,29 +370,31 @@ def create_app(test_config=None):
 
         paquetes_descifrados = []
 
+        #descifrará el paquete
         for paquete in paquetes:
 
             try:
                 tracking_number = paquete["tracking_number"]
 
+                #descifro el paquete
                 nombre = descifrar_texto(
                     paquete["recipient_name_enc"],
                     f"package:{tracking_number}:recipient_name"
                 )
-
+                #descifra direcc
                 direccion = descifrar_texto(
                     paquete["recipient_address_enc"],
                     f"package:{tracking_number}:recipient_address"
                 )
 
                 telefono = None
-
+                #si existe telf descifro
                 if paquete["recipient_phone_enc"]:
                     telefono = descifrar_texto(
                         paquete["recipient_phone_enc"],
                         f"package:{tracking_number}:recipient_phone"
                     )
-
+                #añado a la lista de descifrado
                 paquetes_descifrados.append({
                     "id": paquete["id"],
                     "tracking_number": tracking_number,
@@ -389,14 +404,14 @@ def create_app(test_config=None):
                     "status": paquete["status"],
                     "created_at": paquete["created_at"]
                 })
-
+            #hubiera error, salta value error
             except ValueError:
                 flash(
                     f"No se pudieron verificar los datos del paquete "
                     f"{paquete['tracking_number']}.",
                     "error"
                 )
-
+        #entra a la pag de los paquetes y muestra los paquetes con datos descifrados y el role del usuario
         return render_template(
             "packages.html",
             paquetes=paquetes_descifrados,
@@ -420,7 +435,7 @@ def create_app(test_config=None):
             flash("No tienes permiso para actualizar paquetes.", "error")
             return redirect(url_for("dashboard"))
 
-        db = get_db()
+        db = get_db() #conecto a base de datos
 
         # Comprobar que el paquete existe.
         paquete = db.execute(
@@ -471,9 +486,9 @@ def create_app(test_config=None):
                 )
 
             # Obtener información del evento.
-            user_id = session["user_id"]
+            user_id = session["user_id"]#id de empleadoo o admi
             created_at = datetime.now().astimezone().isoformat(
-                timespec="seconds"
+                timespec="seconds" #hora que realizó la actualización
             )
 
             try:
@@ -496,7 +511,7 @@ def create_app(test_config=None):
                     )
                 )
 
-                event_id = cursor.lastrowid
+                event_id = cursor.lastrowid #id creado de este del evento del paquete, para poder firmarlo
 
                 # Cifrar ubicación y descripción.
                 location_enc = cifrar_texto(
@@ -510,6 +525,7 @@ def create_app(test_config=None):
                 )
 
                 # Construir el mensaje canónico del evento.
+                #Solo un instante de memoria
                 mensaje_evento = {
                     "event_id": event_id,
                     "package_tracking_number": paquete["tracking_number"],
@@ -520,18 +536,20 @@ def create_app(test_config=None):
                     "created_at": created_at
                 }
 
+                #convierte en byte, transforma el diccionario en cadena de Json
                 mensaje_bytes = json.dumps(
                     mensaje_evento,
-                    sort_keys=True,
-                    ensure_ascii=False,
-                    separators=(",", ":")
-                ).encode("utf-8")
+                    sort_keys=True, #ordena las claves alfabéticamente para cuando reconstruir el mensaje en histor, el orden sea idçentico al de creación
+                    ensure_ascii=False, #mantiene los acentos y caracteres especiales
+                    separators=(",", ":") #elimina espacios balncos innecesarios tras comas y dos puntos
+                ).encode("utf-8") #en byte puros
 
                 # Generar HMAC-SHA256.
-                etiqueta_hmac = generar_hmac(mensaje_bytes)
+                etiqueta_hmac = generar_hmac(mensaje_bytes) #genera un código de autenticación, detecta si alguien ha modificado el mensaje
 
-                # Generar firma digital RSA-PSS.
-                firma = firmar_mensaje(mensaje_bytes)
+                # Generar firma digital RSA-PSS. El evento es oficial y lo emitió realmente la aplicación
+                # nadie externo generará un actualización falsa
+                firma = firmar_mensaje(mensaje_bytes) #firma digital usando RSA, para autenticidad y no repudio
 
                 # Guardar los datos protegidos del evento.
                 db.execute(
@@ -574,7 +592,7 @@ def create_app(test_config=None):
                 return redirect(url_for("consultar_paquetes"))
 
             except Exception:
-                db.rollback()
+                db.rollback() #deshacer todos los cambios pendientes en la base de datos desde el ultimo db.commit()
                 app.logger.exception(
                     "Error al actualizar el seguimiento del paquete."
                 )
@@ -610,7 +628,7 @@ def create_app(test_config=None):
             WHERE id = ?
             """,
             (package_id,)
-        ).fetchone()
+        ).fetchone() #traer uno
 
         if paquete is None:
             flash("El paquete no existe.", "error")
