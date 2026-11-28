@@ -34,9 +34,12 @@ def create_app(test_config=None):
     app = Flask(__name__, instance_path=str(INSTANCE_DIR))
 
     # Clave secreta para proteger las sesiones de Flask.
-    app.config["SECRET_KEY"] = os.environ.get(
-        "TRACKSECURE_SECRET_KEY"
-    )
+    SECRET_KEY_PATH = INSTANCE_DIR/"claves_privadas"/ "tracksecure.key"
+
+    if SECRET_KEY_PATH.exists():
+        app.config["SECRET_KEY"] = SECRET_KEY_PATH.read_bytes()
+    else:
+        raise RuntimeError("No se ha encontrado la clave secreta de Flask.")
 
     app.config["DATABASE"] = str(INSTANCE_DIR / "tracksecure.db")
 

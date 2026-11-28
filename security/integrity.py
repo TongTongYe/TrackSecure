@@ -11,7 +11,7 @@ from pathlib import Path        #Gestiona rutas
     #Definimos las rutas
 BASE_DIR = Path(__file__).resolve().parent.parent   #se obtiene la ruta absoluta de la carpeta principal del proyecto: TrackSecure/
                                                     #dónde guardar las claves
-KEY_DIR = BASE_DIR / "instance" / "keys"            #KEY_DIR es la carpeta donde guardamos las claves: TrackSecure/instance/keys/
+KEY_DIR = BASE_DIR / "instance" / "claves_privadas"            #KEY_DIR es la carpeta donde guardamos las claves: TrackSecure/instance/keys/
 KEY_FILE = KEY_DIR / "hmac.key"                     #KEY_FILE es el archivo concreto que contiene la clave
 
 KEY_DIR.mkdir(parents=True, exist_ok=True)          #python crea el file para guardar claves si no existe, también sus carp superiores instance/keys

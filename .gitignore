@@ -17,8 +17,8 @@ instance/*.db
 
 # Claves criptográficas privadas
 instance/keys/aes.key
-instance/keys/hmac.key
-instance/keys/rsa_private.pem
+instance/claves_privadas/hmac.key
+instance/claves_privadas/rsa_private.pem
 
 *.key
 rsa_private.pem
