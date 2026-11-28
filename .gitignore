@@ -13,10 +13,8 @@ __pycache__/
 
 # Base de datos local
 *.db
-instance/*.db
-
+instance/
 # Claves criptográficas privadas
-instance/keys/                                          
 *.key
 rsa_private.pem
 #instance/keys/         Evita subir todas las claves criptográficas.
