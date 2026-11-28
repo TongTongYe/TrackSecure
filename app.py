@@ -333,27 +333,37 @@ def create_app(test_config=None):
     @app.route("/packages")
     def consultar_paquetes():
 
-        # Comprobar que el usuario ha iniciado sesión.
         if "user_id" not in session:
             flash("Debes iniciar sesión para consultar paquetes.", "error")
             return redirect(url_for("login"))
 
-        db = get_db() #conecta a base de datos
+        db = get_db()
+        role = session.get("role")
 
-        # Los empleados y administradores pueden consultar todos los paquetes.
-        if session.get("role") in ("admin", "employee"):
-
+        # 1. Admin: ve TODOS los paquetes
+        if role == "admin":
             paquetes = db.execute(
                 """
                 SELECT *
                 FROM packages
                 ORDER BY created_at DESC
                 """
-            ).fetchall() #consulta  todos los paquetes ordenado por tiempo de creación descedente
+            ).fetchall()
 
-        # Los destinatarios solo pueden consultar sus propios paquetes.
-        elif session.get("role") == "recipient":
+        # 2. Employee: ve SOLO los paquetes creados por él
+        elif role == "employee":
+            paquetes = db.execute(
+                """
+                SELECT *
+                FROM packages
+                WHERE created_by = ?
+                ORDER BY created_at DESC
+                """,
+                (session["user_id"],)
+            ).fetchall()
 
+        # 3. Recipient: ve SOLO los paquetes dirigidos a él
+        elif role == "recipient":
             paquetes = db.execute(
                 """
                 SELECT *
@@ -369,6 +379,7 @@ def create_app(test_config=None):
             return redirect(url_for("dashboard"))
 
         paquetes_descifrados = []
+        # ... (el resto del bucle de descifrado queda igual)
 
         #descifrará el paquete
         for paquete in paquetes:
@@ -425,22 +436,21 @@ def create_app(test_config=None):
     @app.route("/packages/<int:package_id>/update", methods=["GET", "POST"])
     def actualizar_seguimiento(package_id):
 
-        # Comprobar que el usuario ha iniciado sesión.
         if "user_id" not in session:
             flash("Debes iniciar sesión.", "error")
             return redirect(url_for("login"))
 
-        # Solo empleados y administradores pueden actualizar paquetes.
-        if session.get("role") not in ("admin", "employee"):
+        role = session.get("role")
+        if role not in ("admin", "employee"):
             flash("No tienes permiso para actualizar paquetes.", "error")
             return redirect(url_for("dashboard"))
 
-        db = get_db() #conecto a base de datos
+        db = get_db()
 
-        # Comprobar que el paquete existe.
+        # Incluimos created_by en la consulta
         paquete = db.execute(
             """
-            SELECT id, tracking_number
+            SELECT id, tracking_number, created_by
             FROM packages
             WHERE id = ?
             """,
@@ -449,6 +459,11 @@ def create_app(test_config=None):
 
         if paquete is None:
             flash("El paquete no existe.", "error")
+            return redirect(url_for("consultar_paquetes"))
+
+        # Si es employee, comprobar que el paquete fue creado por él
+        if role == "employee" and paquete["created_by"] != session["user_id"]:
+            flash("No tienes permiso para actualizar este paquete.", "error")
             return redirect(url_for("consultar_paquetes"))
 
         if request.method == "POST":
@@ -613,39 +628,41 @@ def create_app(test_config=None):
     @app.route("/packages/<int:package_id>/history")
     def historial_paquete(package_id):
 
-        # Comprobar que el usuario ha iniciado sesión.
         if "user_id" not in session:
             flash("Debes iniciar sesión para consultar el seguimiento.", "error")
             return redirect(url_for("login"))
 
         db = get_db()
 
-        # Obtener el paquete.
+        # Incluimos created_by en la consulta
         paquete = db.execute(
             """
-            SELECT id, tracking_number, recipient_user_id
+            SELECT id, tracking_number, recipient_user_id, created_by
             FROM packages
             WHERE id = ?
             """,
             (package_id,)
-        ).fetchone() #traer uno
+        ).fetchone()
 
         if paquete is None:
             flash("El paquete no existe.", "error")
             return redirect(url_for("consultar_paquetes"))
 
-        # Comprobar los permisos de acceso.
         role = session.get("role")
 
         if role not in ("admin", "employee", "recipient"):
             flash("No tienes permiso para consultar este paquete.", "error")
             return redirect(url_for("dashboard"))
 
-        # Los destinatarios solo pueden consultar sus propios paquetes.
-        if role == "recipient" and paquete["recipient_user_id"] != session["user_id"]:
+        # Los empleados solo ven el historial de los paquetes que crearon
+        if role == "employee" and paquete["created_by"] != session["user_id"]:
             flash("No tienes permiso para consultar este paquete.", "error")
             return redirect(url_for("consultar_paquetes"))
 
+        # Los destinatarios solo ven sus propios paquetes
+        if role == "recipient" and paquete["recipient_user_id"] != session["user_id"]:
+            flash("No tienes permiso para consultar este paquete.", "error")
+            return redirect(url_for("consultar_paquetes"))
         # Recuperar los eventos del paquete.
         #extraigo todos los eventos del paquete_id
 
