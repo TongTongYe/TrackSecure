@@ -17,9 +17,6 @@ instance/*.db
 
 # Claves criptográficas privadas
 
-instance/claves_privadas/
-*.key
-rsa_private.pem
 
 #instance/keys/         Evita subir todas las claves criptográficas.
 #*.key                  Excluye archivos de claves secretas.
