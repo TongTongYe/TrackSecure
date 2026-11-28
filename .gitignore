@@ -16,12 +16,10 @@ __pycache__/
 instance/*.db
 
 # Claves criptográficas privadas
-instance/keys/aes.key
-instance/claves_privadas/hmac.key
-instance/claves_privadas/rsa_private.pem
+
+
 
 *.key
-rsa_private.pem
 
 #instance/keys/         Evita subir todas las claves criptográficas.
 #*.key                  Excluye archivos de claves secretas.
