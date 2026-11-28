@@ -14,12 +14,13 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa      #Configu
 
 BASE_DIR = Path(__file__).resolve().parent.parent               #se obtiene la ruta absoluta de la carpeta principal del proyecto: TrackSecure/
                                                                 #dónde guardar las claves
-KEY_DIR = BASE_DIR / "instance" / "keys"                        #KEY_DIR es la carpeta donde guardamos las claves: TrackSecure/instance/keys/
+KEY_DIR = BASE_DIR / "instance"                        #KEY_DIR es la carpeta donde guardamos las claves: TrackSecure/instance/keys/
 
-PRIVATE_KEY_FILE = KEY_DIR / "rsa_private.pem"                  #PRIVATE_KEY_FILE es el archivo concreto que contiene la clave privada: usada para firmar mensajes
-PUBLIC_KEY_FILE = KEY_DIR / "rsa_public.pem"                    #PUBLIC_KEY_FILE es el archivo concreto que contiene la clave pública: usada para verificar firmas
+PRIVATE_KEY_FILE = KEY_DIR / "claves_privadas" / "rsa_private.pem"
+PUBLIC_KEY_FILE = KEY_DIR / "keys" / "rsa_public.pem"
 
-KEY_DIR.mkdir(parents=True, exist_ok=True)                      #python crea el file para guardar claves si no existe, también sus carp superiores instance/keys
+PRIVATE_KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+PUBLIC_KEY_FILE.parent.mkdir(parents=True, exist_ok=True)                 #python crea el file para guardar claves si no existe, también sus carp superiores instance/keys
 
 RSA_KEY_SIZE = 3072                                             #claves de RSA son de 3072 bits                   
 RSA_PUBLIC_EXPONENT = 65537                                     #exponente público (e) con su valor habitual: 65537 (2^16 +1)
