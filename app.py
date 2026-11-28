@@ -16,7 +16,7 @@ from flask import (
 load_dotenv()
 
 from database.db import get_db, close_db, init_db
-from authentication import registrar_usuario, autenticar_usuario
+from security.authentication import registrar_usuario, autenticar_usuario
 
 from security.crypto import cifrar_texto, descifrar_texto
 from security.integrity import generar_hmac, verificar_hmac

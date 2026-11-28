@@ -3,7 +3,7 @@ import pytest
 
 from app import create_app
 from database.db import get_db
-from authentication import registrar_usuario
+from security.authentication import registrar_usuario
 
 
 @pytest.fixture

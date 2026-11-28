@@ -3,7 +3,7 @@ import pytest
 from flask import Flask
 
 from database.db import get_db
-from authentication import (
+from security.authentication import (
     registrar_usuario,
     autenticar_usuario
 )
