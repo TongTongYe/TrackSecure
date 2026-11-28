@@ -10,8 +10,7 @@ from flask import (
     redirect, url_for, session, flash
 )
 
-# Cargar el archivo .env ANTES de leer ninguna variable de entorno.
-load_dotenv()
+
 
 from database.db import get_db, close_db, init_db
 from security.authentication import registrar_usuario, autenticar_usuario

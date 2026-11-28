@@ -212,7 +212,7 @@ def test_empleado_puede_actualizar_seguimiento(client, app):
 
 def test_destinatario_no_puede_consultar_paquete_ajeno(client, app):
     package_id, tracking_number = crear_paquete(client, app)
-
+    client.get("/logout", follow_redirects=True)
     iniciar_sesion(
         client,
         "otro_destinatario",
@@ -227,7 +227,7 @@ def test_destinatario_no_puede_consultar_paquete_ajeno(client, app):
 
 def test_destinatario_no_puede_ver_historial_ajeno(client, app):
     package_id, tracking_number = crear_paquete(client, app)
-
+    client.get("/logout", follow_redirects=True)
     iniciar_sesion(
         client,
         "otro_destinatario",
