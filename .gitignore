@@ -19,7 +19,7 @@ instance/claves_privadas/
 instance/tracksecure.db
 *.db
 *.sqlite3
-#
+
 # Logs de seguridad (incluye las copias rotadas security.log.1, .2, etc.)
 instance/security.log*
 
