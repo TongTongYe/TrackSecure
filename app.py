@@ -1,11 +1,10 @@
 from pathlib import Path
-import secrets
 import sqlite3
 from datetime import datetime
 import json
 import os
-
-from dotenv import load_dotenv
+import hmac
+import secrets
 
 from flask import (
     Flask, render_template, request,
@@ -15,12 +14,16 @@ from flask import (
 
 
 from database.db import get_db, close_db, init_db
-from security.authentication import registrar_usuario, autenticar_usuario
+from security.authentication import registrar_usuario, autenticar_usuario, normalizar_usuario
 
 from security.crypto import cifrar_texto, descifrar_texto
 from security.integrity import generar_hmac, verificar_hmac
 from security.signatures import (
     firmar_mensaje, verificar_firma, SIGNATURE_KEY_ID
+)
+from security.rate_limit import (
+    esta_bloqueado, registrar_intento_fallido,
+    limpiar_intentos, security_logger, sanitizar_log
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -127,33 +130,50 @@ def create_app(test_config=None):
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-
-        # Si ya hay sesión iniciada, ir al panel.
         if "user_id" in session:
             return redirect(url_for("dashboard"))
 
         if request.method == "POST":
-
-            username = request.form.get("username", "")
+            username_raw = request.form.get("username", "")
             password = request.form.get("password", "")
+            username = normalizar_usuario(username_raw)
+            ip_cliente = request.remote_addr or "unknown"
 
-            #si existe en usuario, lo verifica con el de base de datos
+            db = get_db()
+
+            if esta_bloqueado(db, username, ip_cliente):
+                security_logger.warning(
+                    "LOGIN_BLOCKED user='%s' ip='%s'",
+                    sanitizar_log(username),
+                    sanitizar_log(ip_cliente),
+                )
+                flash(
+                    "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.",
+                    "error"
+                )
+                return render_template("login.html"), 429
+
             usuario = autenticar_usuario(username, password)
 
             if usuario is not None:
-
+                limpiar_intentos(db, username, ip_cliente)
                 session.clear()
-
                 session["user_id"] = usuario["id"]
                 session["username"] = usuario["username"]
                 session["role"] = usuario["role"]
-                #todo correcto entra a dashboard
+
+                security_logger.info(
+                    "LOGIN_SUCCESS user='%s' role='%s' ip='%s'",
+                    sanitizar_log(usuario["username"]),
+                    sanitizar_log(usuario["role"]),
+                    sanitizar_log(ip_cliente),
+                )
                 return redirect(url_for("dashboard"))
 
+            registrar_intento_fallido(db, username, ip_cliente)
             flash("Usuario o contraseña incorrectos.", "error")
 
         return render_template("login.html")
-
     # -------------------------------------------------
     # Panel privado
     # -------------------------------------------------
@@ -197,8 +217,134 @@ def create_app(test_config=None):
         )  #la pag que sale en dashboard será nombre del usuario su role, y stats
 
     # -------------------------------------------------
+    # Crear empleado
+    # -------------------------------------------------
+    # --- Protección CSRF ligera para formularios POST ---
+    #decorador de Flask que hace que ejecute esta función antes de
+    # procesar cualquier petición que llegue a la aplicación
+    @app.before_request
+    def verificar_csrf():
+        if "csrf_token" not in session:
+            # crea crsf_token, ssesion guarda el token
+            #se guarda tener una referncia del token original para comprobar
+            # que posteriormente si el formulario enviado contiene el mismo token
+            #a petición salió  de un formulario de TrackSecure y no de una página externa maliciosa.
+            session["csrf_token"] = secrets.token_hex(32)
+        #si la petición es post
+        if request.method == "POST":
+            #recupera el token guardado
+            token_sesion = session.get("csrf_token", "")
+            #obtiene el token dentro del formulario
+            token_form = request.form.get("csrf_token", "")
+            if not token_sesion or not hmac.compare_digest(token_sesion, token_form):
+                flash("Sesión caducada o petición no válida. Inténtalo de nuevo.", "error")
+                return redirect(request.url)
+
+    @app.context_processor
+    #permite utilizar token directamente desde las plantillas HTML
+    def inyectar_csrf():
+        return {"csrf_token": session.get("csrf_token", "")}
+
+    # --- Ruta exclusiva para que el admin registre empleados ---
+    @app.route("/admin/employees/create", methods=["GET", "POST"])
+    def crear_empleado():
+        if "user_id" not in session:
+            flash("Debes iniciar sesión para acceder.", "error")
+            return redirect(url_for("login"))
+
+        # Verificación estricta en el servidor (nunca confiar solo en ocultar el botón)
+        if session.get("role") != "admin":
+            security_logger.warning(
+                "UNAUTHORIZED_EMPLOYEE_CREATE user='%s' role='%s' ip='%s'",
+                sanitizar_log(session.get("username", "")), #santizar_log limpia los datos
+                sanitizar_log(session.get("role", "")),
+                sanitizar_log(request.remote_addr or "unknown"),
+            )
+            flash("No tienes permiso para registrar empleados.", "error")
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            username = request.form.get("username", "")
+            password = request.form.get("password", "")
+
+            # El rol 'employee' se fija aquí; nunca se lee desde el formulario
+            ok, mensaje = registrar_usuario(
+                username,
+                password,
+                role="employee"
+            )
+
+            if ok:
+                security_logger.info(
+                    "EMPLOYEE_CREATED new_user='%s' by_admin='%s' ip='%s'",
+                    sanitizar_log(normalizar_usuario(username)),
+                    sanitizar_log(session["username"]),
+                    sanitizar_log(request.remote_addr or "unknown"),
+                )
+                flash("Empleado registrado correctamente.", "success")
+                return redirect(url_for("dashboard"))
+
+            flash(mensaje, "error")
+
+        return render_template("create_employee.html")
+    # -------------------------------------------------
     # Crear un paquete
     # -------------------------------------------------
+    def calcular_hmac_paquete(
+            package_id,
+            tracking_number,
+            recipient_user_id,
+            recipient_name_enc,
+            recipient_address_enc,
+            recipient_phone_enc,
+            status,
+            created_by,
+            created_at,
+    ):
+        """Calcula el HMAC-SHA256 sobre todos los campos de una fila de packages."""
+        datos_paquete = {
+            "id": package_id,
+            "tracking_number": tracking_number,
+            "recipient_user_id": recipient_user_id,
+            "recipient_name_enc": bytes(recipient_name_enc).hex(),
+            "recipient_address_enc": bytes(recipient_address_enc).hex(),
+            "recipient_phone_enc": (
+                bytes(recipient_phone_enc).hex()
+                if recipient_phone_enc is not None
+                else None
+            ),
+            "status": status,
+            "created_by": created_by,
+            "created_at": created_at,
+        }
+
+        mensaje_bytes = json.dumps(
+            datos_paquete,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+
+        return generar_hmac(mensaje_bytes)
+
+    def verificar_integridad_paquete(paquete):
+        """Devuelve True si la fila de packages no ha sido alterada en la BD."""
+        if not paquete or not paquete["row_hmac"]:
+            return False
+
+        hmac_esperado = calcular_hmac_paquete(
+            package_id=paquete["id"],
+            tracking_number=paquete["tracking_number"],
+            recipient_user_id=paquete["recipient_user_id"],
+            recipient_name_enc=paquete["recipient_name_enc"],
+            recipient_address_enc=paquete["recipient_address_enc"],
+            recipient_phone_enc=paquete["recipient_phone_enc"],
+            status=paquete["status"],
+            created_by=paquete["created_by"],
+            created_at=paquete["created_at"],
+        )
+
+        return hmac.compare_digest(bytes(paquete["row_hmac"]), hmac_esperado)
 
     @app.route("/packages/create", methods=["GET", "POST"])
     def crear_paquete():
@@ -213,22 +359,21 @@ def create_app(test_config=None):
             flash("No tienes permiso para registrar paquetes.", "error")
             return redirect(url_for("dashboard"))
 
-        #rellenar inf del paquete
+        # Rellenar información del paquete
         if request.method == "POST":
-            #obtiene el nombre de cuenta del destinatario
+            # Obtiene el nombre de cuenta del destinatario
             recipient_username = request.form.get(
                 "recipient_username", ""
             ).strip().casefold()
-            #obtiene el nombre real de destinatario
+            # Obtiene el nombre real del destinatario
             recipient_name = request.form.get(
                 "recipient_name", ""
             ).strip()
-            #direccion del destinatario
+            # Dirección del destinatario
             recipient_address = request.form.get(
                 "recipient_address", ""
             ).strip()
-
-            #num tel destinatario
+            # Teléfono del destinatario (opcional)
             recipient_phone = request.form.get(
                 "recipient_phone", ""
             ).strip()
@@ -241,7 +386,7 @@ def create_app(test_config=None):
                 )
                 return render_template("create_package.html")
 
-            db = get_db() #conecta a base de datos
+            db = get_db()
 
             # Comprobar que existe una cuenta de destinatario.
             destinatario = db.execute(
@@ -264,21 +409,17 @@ def create_app(test_config=None):
             tracking_number = "TS-" + secrets.token_hex(8).upper()
 
             # Cifrar los datos personales del destinatario mediante AES-256-GCM.
-
-            #cifra con recipiente_name y "num_segui+:+recipiente_name"
             recipient_name_enc = cifrar_texto(
                 recipient_name,
                 f"package:{tracking_number}:recipient_name"
             )
 
-            #cifra direccion
             recipient_address_enc = cifrar_texto(
                 recipient_address,
                 f"package:{tracking_number}:recipient_address"
             )
 
             recipient_phone_enc = None
-            #si existe telef
             if recipient_phone:
                 recipient_phone_enc = cifrar_texto(
                     recipient_phone,
@@ -286,29 +427,66 @@ def create_app(test_config=None):
                 )
 
             try:
+                # Obtener el próximo ID de packages antes de insertar para incluirlo en el HMAC.
+                fila_seq = db.execute(
+                    "SELECT seq FROM sqlite_sequence WHERE name = 'packages'"
+                ).fetchone()
+                ultimo_seq = fila_seq["seq"] if fila_seq else 0
+                max_actual = db.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM packages"
+                ).fetchone()[0]
+                package_id = max(ultimo_seq, max_actual) + 1
+
+                status_inicial = "registered"
+                created_by = session["user_id"]
+                created_at = datetime.now().astimezone().isoformat(
+                    timespec="seconds"
+                )
+
+                # Calcular la etiqueta HMAC-SHA256 de toda la fila.
+                row_hmac = calcular_hmac_paquete(
+                    package_id=package_id,
+                    tracking_number=tracking_number,
+                    recipient_user_id=destinatario["id"],
+                    recipient_name_enc=recipient_name_enc,
+                    recipient_address_enc=recipient_address_enc,
+                    recipient_phone_enc=recipient_phone_enc,
+                    status=status_inicial,
+                    created_by=created_by,
+                    created_at=created_at,
+                )
+
                 db.execute(
                     """
                     INSERT INTO packages (
+                        id,
                         tracking_number,
                         recipient_user_id,
                         recipient_name_enc,
                         recipient_address_enc,
                         recipient_phone_enc,
-                        created_by
+                        status,
+                        created_by,
+                        created_at,
+                        row_hmac
                     )
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
+                        package_id,
                         tracking_number,
                         destinatario["id"],
                         recipient_name_enc,
                         recipient_address_enc,
                         recipient_phone_enc,
-                        session["user_id"]
+                        status_inicial,
+                        created_by,
+                        created_at,
+                        row_hmac,
                     )
                 )
 
-                db.commit() #subir
+                db.commit()
 
                 flash(
                     f"Paquete registrado correctamente. "
@@ -316,7 +494,7 @@ def create_app(test_config=None):
                     "success"
                 )
 
-                return redirect(url_for("dashboard")) #vuelve a la pagina principal de usuario
+                return redirect(url_for("dashboard"))
 
             except sqlite3.IntegrityError:
                 db.rollback()
@@ -324,13 +502,13 @@ def create_app(test_config=None):
                     "No se ha podido registrar el paquete. "
                     "Comprueba los datos e inténtalo de nuevo.",
                     "error"
-                )  #si ha producido algún error
+                )
 
-        return render_template("create_package.html") #vuelve a la pag de crear paquete
-
+        return render_template("create_package.html")
     # -------------------------------------------------
     # Consultar paquetes
     # -------------------------------------------------
+
 
     @app.route("/packages")
     def consultar_paquetes():
@@ -381,33 +559,43 @@ def create_app(test_config=None):
             return redirect(url_for("dashboard"))
 
         paquetes_descifrados = []
-        # ... (el resto del bucle de descifrado queda igual)
 
-        #descifrará el paquete
+        # descifrará el paquete
         for paquete in paquetes:
+            tracking_number = paquete["tracking_number"]
+
+            # Comprobar que la fila de packages no ha sido alterada en la BD.
+            if not verificar_integridad_paquete(paquete):
+                security_logger.critical(
+                    "TAMPERING_DETECTED table='packages' package_id=%s",
+                    paquete["id"]
+                )
+                flash(
+                    f"Alerta de seguridad: se ha detectado una alteración en los datos del paquete {tracking_number}.",
+                    "error"
+                )
+                continue
 
             try:
-                tracking_number = paquete["tracking_number"]
-
-                #descifro el paquete
+                # descifro el paquete
                 nombre = descifrar_texto(
                     paquete["recipient_name_enc"],
                     f"package:{tracking_number}:recipient_name"
                 )
-                #descifra direcc
+                # descifra direcc
                 direccion = descifrar_texto(
                     paquete["recipient_address_enc"],
                     f"package:{tracking_number}:recipient_address"
                 )
 
                 telefono = None
-                #si existe telf descifro
+                # si existe telf descifro
                 if paquete["recipient_phone_enc"]:
                     telefono = descifrar_texto(
                         paquete["recipient_phone_enc"],
                         f"package:{tracking_number}:recipient_phone"
                     )
-                #añado a la lista de descifrado
+                # añado a la lista de descifrado
                 paquetes_descifrados.append({
                     "id": paquete["id"],
                     "tracking_number": tracking_number,
@@ -417,14 +605,14 @@ def create_app(test_config=None):
                     "status": paquete["status"],
                     "created_at": paquete["created_at"]
                 })
-            #hubiera error, salta value error
+            # hubiera error, salta value error
             except ValueError:
                 flash(
                     f"No se pudieron verificar los datos del paquete "
-                    f"{paquete['tracking_number']}.",
+                    f"{tracking_number}.",
                     "error"
                 )
-        #entra a la pag de los paquetes y muestra los paquetes con datos descifrados y el role del usuario
+        # entra a la pag de los paquetes y muestra los paquetes con datos descifrados y el role del usuario
         return render_template(
             "packages.html",
             paquetes=paquetes_descifrados,
@@ -449,10 +637,10 @@ def create_app(test_config=None):
 
         db = get_db()
 
-        # Incluimos created_by en la consulta
+        # Cargamos todas las columnas para poder verificar y recalcular row_hmac.
         paquete = db.execute(
             """
-            SELECT id, tracking_number, created_by
+            SELECT *
             FROM packages
             WHERE id = ?
             """,
@@ -463,14 +651,24 @@ def create_app(test_config=None):
             flash("El paquete no existe.", "error")
             return redirect(url_for("consultar_paquetes"))
 
-        # Si es employee, comprobar que el paquete fue creado por él
+        # Comprobar que la fila de packages no ha sido manipulada en la base de datos.
+        if not verificar_integridad_paquete(paquete):
+            security_logger.critical(
+                "TAMPERING_DETECTED table='packages' package_id=%s",
+                package_id
+            )
+            flash(
+                "Alerta de seguridad: se ha detectado una alteración en los datos del paquete.",
+                "error"
+            )
+            return redirect(url_for("consultar_paquetes"))
+
         if role == "employee" and paquete["created_by"] != session["user_id"]:
             flash("No tienes permiso para actualizar este paquete.", "error")
             return redirect(url_for("consultar_paquetes"))
 
         if request.method == "POST":
 
-            # Obtener los datos del formulario.
             status = request.form.get("status", "").strip()
             location = request.form.get("location", "").strip()
             description = request.form.get("description", "").strip()
@@ -484,7 +682,6 @@ def create_app(test_config=None):
                 "incident"
             )
 
-            # Validar los datos.
             if status not in estados_validos:
                 flash("El estado seleccionado no es válido.", "error")
                 return render_template(
@@ -502,35 +699,29 @@ def create_app(test_config=None):
                     paquete=paquete
                 )
 
-            # Obtener información del evento.
-            user_id = session["user_id"]#id de empleadoo o admi
+            user_id = session["user_id"]
             created_at = datetime.now().astimezone().isoformat(
-                timespec="seconds" #hora que realizó la actualización
+                timespec="seconds"
             )
 
             try:
-                # Insertar primero el evento para obtener su ID.
-                cursor = db.execute(
-                    """
-                    INSERT INTO tracking_events (
-                        package_id,
-                        status,
-                        created_by,
-                        created_at
-                    )
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (
-                        package_id,
-                        status,
-                        user_id,
-                        created_at
-                    )
-                )
+                # Obtener el próximo ID de tracking_events antes de insertar
+                # para cifrar, autenticar y firmar sin necesitar un UPDATE posterior.
+                fila_seq = db.execute(
+                    # consulta el último id guardado con sqlite_sequence
+                    "SELECT seq FROM sqlite_sequence WHERE name = 'tracking_events'"
+                ).fetchone()
+                # si contiene un resultado, obtiene el valor seq
+                ultimo_seq = fila_seq["seq"] if fila_seq else 0
+                # obtiene el id max que existe realmente
+                # Coalesce devuleve el primer valor que no sea Null
+                # Max(id) devuleve el valor más alto de la columna id
+                max_actual = db.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM tracking_events"
+                ).fetchone()[0]
+                event_id = max(ultimo_seq, max_actual) + 1
 
-                event_id = cursor.lastrowid #id creado de este del evento del paquete, para poder firmarlo
-
-                # Cifrar ubicación y descripción.
+                # Cifrar ubicación y descripción con AES-256-GCM.
                 location_enc = cifrar_texto(
                     location,
                     f"event:{event_id}:location"
@@ -542,9 +733,9 @@ def create_app(test_config=None):
                 )
 
                 # Construir el mensaje canónico del evento.
-                #Solo un instante de memoria
                 mensaje_evento = {
                     "event_id": event_id,
+                    "package_id": package_id,
                     "package_tracking_number": paquete["tracking_number"],
                     "status": status,
                     "location": location,
@@ -553,50 +744,70 @@ def create_app(test_config=None):
                     "created_at": created_at
                 }
 
-                #convierte en byte, transforma el diccionario en cadena de Json
                 mensaje_bytes = json.dumps(
                     mensaje_evento,
-                    sort_keys=True, #ordena las claves alfabéticamente para cuando reconstruir el mensaje en histor, el orden sea idçentico al de creación
-                    ensure_ascii=False, #mantiene los acentos y caracteres especiales
-                    separators=(",", ":") #elimina espacios balncos innecesarios tras comas y dos puntos
-                ).encode("utf-8") #en byte puros
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    separators=(",", ":")
+                ).encode("utf-8")
 
-                # Generar HMAC-SHA256.
-                etiqueta_hmac = generar_hmac(mensaje_bytes) #genera un código de autenticación, detecta si alguien ha modificado el mensaje
+                # Generar HMAC-SHA256 y firma digital RSA-PSS antes del INSERT.
+                etiqueta_hmac = generar_hmac(mensaje_bytes)
+                firma = firmar_mensaje(mensaje_bytes)
 
-                # Generar firma digital RSA-PSS. El evento es oficial y lo emitió realmente la aplicación
-                # nadie externo generará un actualización falsa
-                firma = firmar_mensaje(mensaje_bytes) #firma digital usando RSA, para autenticidad y no repudio
-
-                # Guardar los datos protegidos del evento.
+                # Insertar el evento completo e inmutable en una sola operación.
                 db.execute(
                     """
-                    UPDATE tracking_events
-                    SET location_enc = ?,
-                        description_enc = ?,
-                        hmac_tag = ?,
-                        digital_signature = ?,
-                        signature_key_id = ?
-                    WHERE id = ?
-                    """,
-                    (
+                    INSERT INTO tracking_events (
+                        id,
+                        package_id,
+                        status,
                         location_enc,
                         description_enc,
+                        created_by,
+                        created_at,
+                        hmac_tag,
+                        digital_signature,
+                        signature_key_id
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        event_id,
+                        package_id,
+                        status,
+                        location_enc,
+                        description_enc,
+                        user_id,
+                        created_at,
                         etiqueta_hmac,
                         firma,
-                        SIGNATURE_KEY_ID,
-                        event_id
+                        SIGNATURE_KEY_ID
                     )
                 )
 
-                # Actualizar el estado actual del paquete.
+                # Recalcular la etiqueta HMAC de la fila de packages con el nuevo estado.
+                nuevo_row_hmac = calcular_hmac_paquete(
+                    package_id=paquete["id"],
+                    tracking_number=paquete["tracking_number"],
+                    recipient_user_id=paquete["recipient_user_id"],
+                    recipient_name_enc=paquete["recipient_name_enc"],
+                    recipient_address_enc=paquete["recipient_address_enc"],
+                    recipient_phone_enc=paquete["recipient_phone_enc"],
+                    status=status,
+                    created_by=paquete["created_by"],
+                    created_at=paquete["created_at"],
+                )
+
+                # Actualizar el estado y su etiqueta HMAC en packages.
                 db.execute(
                     """
                     UPDATE packages
-                    SET status = ?
+                    SET status = ?,
+                        row_hmac = ?
                     WHERE id = ?
                     """,
-                    (status, package_id)
+                    (status, nuevo_row_hmac, package_id)
                 )
 
                 db.commit()
@@ -609,7 +820,7 @@ def create_app(test_config=None):
                 return redirect(url_for("consultar_paquetes"))
 
             except Exception:
-                db.rollback() #deshacer todos los cambios pendientes en la base de datos desde el ultimo db.commit()
+                db.rollback()
                 app.logger.exception(
                     "Error al actualizar el seguimiento del paquete."
                 )
@@ -636,10 +847,10 @@ def create_app(test_config=None):
 
         db = get_db()
 
-        # Incluimos created_by en la consulta
+        # Incluimos todas las columnas para poder verificar row_hmac y status
         paquete = db.execute(
             """
-            SELECT id, tracking_number, recipient_user_id, created_by
+            SELECT *
             FROM packages
             WHERE id = ?
             """,
@@ -665,8 +876,20 @@ def create_app(test_config=None):
         if role == "recipient" and paquete["recipient_user_id"] != session["user_id"]:
             flash("No tienes permiso para consultar este paquete.", "error")
             return redirect(url_for("consultar_paquetes"))
+
+        # Comprobar que la fila de packages no ha sido manipulada en la base de datos.
+        if not verificar_integridad_paquete(paquete):
+            security_logger.critical(
+                "TAMPERING_DETECTED table='packages' package_id=%s",
+                package_id
+            )
+            flash(
+                "Alerta de seguridad: se ha detectado una alteración en los datos del paquete.",
+                "error"
+            )
+
         # Recuperar los eventos del paquete.
-        #extraigo todos los eventos del paquete_id
+        # extraigo todos los eventos del paquete_id
 
         eventos = db.execute(
             """
@@ -715,6 +938,7 @@ def create_app(test_config=None):
                 # Reconstruir exactamente el mensaje original.
                 mensaje_evento = {
                     "event_id": evento["id"],
+                    "package_id": paquete["id"],
                     "package_tracking_number": paquete["tracking_number"],
                     "status": evento["status"],
                     "location": ubicacion,
@@ -738,15 +962,15 @@ def create_app(test_config=None):
                     )
 
                 # Comprobar que se utiliza una clave de firma conocida.
-                #Alerta
+                # Alerta
                 clave_reconocida = (
-                    evento["signature_key_id"] == SIGNATURE_KEY_ID
+                        evento["signature_key_id"] == SIGNATURE_KEY_ID
                 )
 
                 # Verificar la firma digital RSA-PSS.
                 if clave_reconocida and evento["digital_signature"] is not None:
-                    #comrueba que ningun dato del evento fue alterado desde que se creó y que solo el servidor con
-                    #clave privada pudo emitir este registro
+                    # comrueba que ningun dato del evento fue alterado desde que se creó y que solo el servidor con
+                    # clave privada pudo emitir este registro
                     firma_valida = verificar_firma(
                         mensaje_bytes,
                         evento["digital_signature"]
@@ -770,6 +994,20 @@ def create_app(test_config=None):
                 "hmac_valido": hmac_valido,
                 "firma_valida": firma_valida
             })
+
+        # Comprobación cruzada entre packages.status y el último evento registrado.
+        estado_esperado = historial[-1]["status"] if historial else "registered"
+        if paquete["status"] != estado_esperado:
+            security_logger.critical(
+                "TAMPERING_DETECTED state_mismatch package_id=%s db_status='%s' expected='%s'",
+                package_id,
+                paquete["status"],
+                estado_esperado
+            )
+            flash(
+                "Alerta de seguridad: el estado del paquete no coincide con su historial firmado.",
+                "error"
+            )
 
         return render_template(
             "history.html",

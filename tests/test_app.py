@@ -1,4 +1,3 @@
-
 import pytest
 
 from app import create_app
@@ -43,8 +42,24 @@ def client(app):
     return app.test_client()
 
 
+def post_con_csrf(client, url, data=None, **kwargs):
+    """Asegura un csrf_token en la sesión del cliente y lo incluye en el POST."""
+    with client.session_transaction() as sess:
+        token = sess.get("csrf_token")
+
+    if not token:
+        client.get("/login")
+        with client.session_transaction() as sess:
+            token = sess["csrf_token"]
+
+    datos_envio = dict(data or {})
+    datos_envio.setdefault("csrf_token", token)
+    return client.post(url, data=datos_envio, **kwargs)
+
+
 def iniciar_sesion(client, username, password):
-    return client.post(
+    return post_con_csrf(
+        client,
         "/login",
         data={
             "username": username,
@@ -63,7 +78,8 @@ def crear_paquete(client, app):
         "Empleado123A"
     )
 
-    response = client.post(
+    response = post_con_csrf(
+        client,
         "/packages/create",
         data={
             "recipient_username": "destinatario_test",
@@ -93,7 +109,8 @@ def test_dashboard_requiere_inicio_sesion(client):
 
 
 def test_registro_publico_crea_destinatario(client, app):
-    response = client.post(
+    response = post_con_csrf(
+        client,
         "/register",
         data={
             "username": "nuevo_usuario",
@@ -127,7 +144,8 @@ def test_login_correcto(client):
 
 
 def test_login_incorrecto(client):
-    response = client.post(
+    response = post_con_csrf(
+        client,
         "/login",
         data={
             "username": "empleado_test",
@@ -176,7 +194,8 @@ def test_empleado_puede_crear_paquete(client, app):
 def test_empleado_puede_actualizar_seguimiento(client, app):
     package_id, tracking_number = crear_paquete(client, app)
 
-    response = client.post(
+    response = post_con_csrf(
+        client,
         f"/packages/{package_id}/update",
         data={
             "status": "in_transit",
@@ -241,3 +260,17 @@ def test_destinatario_no_puede_ver_historial_ajeno(client, app):
 
     assert response.status_code == 200
     assert b"No tienes permiso para consultar este paquete." in response.data
+
+
+def test_rechaza_post_sin_csrf_token(client):
+    """Verifica que la aplicación bloquee un POST sin token CSRF válido."""
+    response = client.post(
+        "/login",
+        data={
+            "username": "empleado_test",
+            "password": "Empleado123A",
+        },
+        follow_redirects=True,
+    )
+
+    assert "Sesión caducada o petición no válida.".encode() in response.data

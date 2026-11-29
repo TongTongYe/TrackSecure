@@ -6,7 +6,7 @@
 <p class="muted">Paquete: <strong class="tracking">{{ paquete["tracking_number"] }}</strong></p>
 
 <form method="POST" class="form-card">
-
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
         <label for="status">Nuevo estado</label>
         <select name="status" id="status" required>

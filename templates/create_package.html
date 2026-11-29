@@ -6,7 +6,7 @@
 <p class="muted">Los datos personales se guardan cifrados.</p>
 
 <form method="POST" action="{{ url_for('crear_paquete') }}" class="form-card">
-
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
         <label for="recipient_username">Usuario del destinatario</label>
         <input type="text" id="recipient_username" name="recipient_username" required>

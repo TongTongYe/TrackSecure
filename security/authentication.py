@@ -3,6 +3,7 @@ import hashlib #implementa algoritmos de cifrado y funciones hash seguras como S
 import secrets #generador de números aleatorios criptográficamente seguros- para generar salt
 import hmac    #autenticación de mensajes basados en hash
 from database.db import get_db
+import unicodedata
 
 # Configuración de PBKDF2-HMAC-SHA256
 #estable n_iteraciones, el tamaño de salt y el tamaño de la clave son en byte
@@ -13,7 +14,11 @@ HASH_SIZE = 32 #32 byte
 # Validación
 #quita espacios y pasa a minuscula si está mayuscula
 def normalizar_usuario(username):
-    return username.strip().casefold()
+    sin_tildes = "".join(
+        c for c in unicodedata.normalize("NFKD", username)
+        if not unicodedata.combining(c)
+    )
+    return sin_tildes.strip().casefold()
 
 def validar_password(password):
     #requisitos de la contraseña

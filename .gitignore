@@ -11,12 +11,18 @@ __pycache__/
 #*.py[cod]	        Excluye archivos compilados de Python.
 #.env.*	            Evita compartir configuraciones privadas adicionales.
 
-# Base de datos local
+# Claves privadas y secretas
+instance/claves_privadas/
+*.key
+*private*.pem
+
+# Base de datos SQLite
+instance/tracksecure.db
 *.db
-instance/*.db
+*.sqlite3
 
-# Claves criptográficas privadas
-
+# Logs de seguridad (incluye las copias rotadas security.log.1, .2, etc.)
+instance/security.log*
 
 #instance/keys/         Evita subir todas las claves criptográficas.
 #*.key                  Excluye archivos de claves secretas.

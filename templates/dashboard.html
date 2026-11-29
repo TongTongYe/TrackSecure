@@ -27,6 +27,12 @@
             <h3>🔎 Todos los paquetes</h3>
             <p>Consulta, actualiza y verifica el historial de cada envío.</p>
         </a>
+        {% if role == "admin" %}
+            <a class="action-card" href="{{ url_for('crear_empleado') }}">
+                <h3>👤 Registrar empleado</h3>
+                <p>Da de alta una nueva cuenta de personal autorizado en el sistema.</p>
+            </a>
+        {% endif %}
     {% else %}
         <a class="action-card" href="{{ url_for('consultar_paquetes') }}">
             <h3>📬 Mis paquetes</h3>
