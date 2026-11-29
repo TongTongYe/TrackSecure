@@ -13,7 +13,6 @@ __pycache__/
 
 # Claves privadas y secretas
 instance/claves_privadas/
-*.key
 *private*.pem
 
 # Base de datos SQLite
